@@ -46,7 +46,7 @@ def compute_surprise(model, obs, act, next_obs, act_dim, discrete_actions=True):
 def train_world_model(model, opt, batch, act_dim, discrete_actions=True):
     obs, act, next_obs = batch
 
-    # For discrete actions, squeeze shape [N,1] -> [N] if needed (still NumPy here)
+    # For discrete actions, squeeze shape [N,1] -> [N] if needed
     if discrete_actions and act.ndim == 2 and act.shape[1] == 1:
         act = act.squeeze(1)
 
@@ -55,7 +55,7 @@ def train_world_model(model, opt, batch, act_dim, discrete_actions=True):
     next_obs = torch.tensor(next_obs, dtype=torch.float32, device=device)
 
     if discrete_actions:
-        # Convert to LONG *after* making it a tensor
+        # Convert to LONG after making it a tensor
         act_t = torch.tensor(act, dtype=torch.long, device=device)
         act_vec = onehot(act_t, act_dim)
     else:

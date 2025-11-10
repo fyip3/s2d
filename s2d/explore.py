@@ -6,20 +6,18 @@ from .replay import Replay
 from .world_model import WorldModel, compute_surprise, train_world_model
 
 def epsilon_greedy_policy(obs_dim, act_dim, discrete=True, movement_bias=True):
-    # simple linear policy for ε-greedy behavior
+    # Linear policy with ε-greedy exploration
     W = np.random.randn(obs_dim, act_dim).astype(np.float32) * 0.01
     b = np.zeros((act_dim,), dtype=np.float32)
 
-    # For MiniGrid, bias towards movement actions (0=left, 1=right, 2=forward)
-    # to avoid getting stuck in toggle/pickup/drop loops
+    # Bias towards movement (0=left, 1=right, 2=forward) to avoid toggle/pickup loops
     movement_actions = [0, 1, 2] if movement_bias and act_dim == 7 else list(range(act_dim))
 
     def act_fn(obs, eps=0.2):
         if discrete:
             if np.random.rand() < eps:
-                # Sample from movement actions with higher probability
+                # 80% movement, 20% other actions
                 if movement_bias and act_dim == 7:
-                    # 80% chance of movement action, 20% other
                     if np.random.rand() < 0.8:
                         return np.random.choice(movement_actions)
                 return np.random.randint(act_dim)
@@ -57,12 +55,12 @@ def collect_and_train(env, episodes=300, hid=128, emb=64, seed=0, device="cpu"):
             nv = env.obs_vec(next_obs)
             done = bool(term or trunc)
 
-            # surprise (online, no-grad)
+            # Compute surprise (no grad)
             s = compute_surprise(model, ov[None], act_vec[None], nv[None], act_dim, discrete_actions=discrete)[0]
 
             replay.add(ov, act_vec, nv, float(done), ep_id, t, surprise=s, reward=float(rew))
 
-            # train world model every N steps
+            # Train every 64 steps
             if replay.size >= 512 and (replay.size % 64 == 0):
                 idx = rng.randint(0, replay.size, size=256)
                 batch = (replay.obs[idx], replay.act[idx], replay.next_obs[idx])

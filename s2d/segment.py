@@ -26,7 +26,7 @@ def smooth_and_zscore(x, ema_alpha=0.9, window=1024):
 
 def extract_segments(replay, spikes, win=6, gamma=0.99):
     segs = []
-    subgoals = []  # Track terminal states as subgoals
+    subgoals = []
     ep2idx = replay.get_episode_indices()
     flat_idx = []
     for ep, idxs in sorted(ep2idx.items(), key=lambda kv: kv[0]):
@@ -37,32 +37,29 @@ def extract_segments(replay, spikes, win=6, gamma=0.99):
         a = max(0, sp - win)
         b = min(len(flat_idx)-1, sp + win)
 
-        # keep terminal segments; just note if terminal occurs
+        # Keep terminal segments; track if done occurs
         sub = flat_idx[a:b+1]
         seg_done = (replay.done[sub].max() > 0)
 
-        # filter "stuck" frames
+        # Filter stuck frames
         seg_obs = replay.obs[sub]
         obs_var = seg_obs.var(axis=0).mean()
-        if obs_var < 1e-5:   # slightly looser threshold
+        if obs_var < 1e-5:
             continue
 
-        # Loop filter: check if observations are too similar (agent stuck in loop)
-        # Compare consecutive obs to detect if agent is not making progress
+        # Skip if last 5 obs are identical (stuck in loop)
         if len(seg_obs) >= 5:
-            # Check if last 5 observations are nearly identical
             recent_obs = seg_obs[-5:]
             recent_var = recent_obs.var(axis=0).mean()
             if recent_var < 1e-5:
-                continue  # Skip segments where agent is stuck in tight loop
+                continue
 
-        # Action diversity: reward segments with varied actions
+        # Reward varied actions
         seg_actions = replay.act[sub].flatten()
         unique_actions = len(np.unique(seg_actions))
         action_diversity = unique_actions / max(len(seg_actions), 1)
 
-        # Affordance check: penalize segments with repetitive invalid actions
-        # Detect if same action repeats 5+ times consecutively
+        # Penalize repetitive actions (likely invalid)
         max_consecutive = 1
         if len(seg_actions) >= 5:
             current_consecutive = 1
@@ -73,28 +70,24 @@ def extract_segments(replay, spikes, win=6, gamma=0.99):
                 else:
                     current_consecutive = 1
 
-        # Penalize segments with long action repetitions (likely invalid actions)
         repetition_penalty = 0.0
         if max_consecutive >= 5:
-            repetition_penalty = 0.5 * (max_consecutive - 4)  # Penalty grows with repetition
+            repetition_penalty = 0.5 * (max_consecutive - 4)
 
-        # Compute segment score
+        # Score = reward + diversity + action variety - repetition
         seg_rewards = replay.reward[sub]
         discounts = gamma ** np.arange(len(seg_rewards))
         discounted_return = (seg_rewards * discounts).sum()
         obs_diversity = obs_var
 
-        # Combined score: reward + diversity + action variety - repetition penalty
         score = discounted_return + obs_diversity + 0.5 * action_diversity - repetition_penalty
 
-        # Only keep segments with positive score
         if score > 0:
             segs.append((flat_idx[a], flat_idx[b], float(score)))
 
-            # Extract terminal state as subgoal if segment ends at done state
-            # or has high reward (indicating progress toward goal)
+            # Save terminal state as subgoal if done or high reward
             if seg_done or discounted_return > 0.5:
-                terminal_obs = replay.obs[flat_idx[b]]  # Last observation in segment
+                terminal_obs = replay.obs[flat_idx[b]]
                 subgoals.append({
                     'obs': terminal_obs,
                     'score': score,
@@ -105,13 +98,12 @@ def extract_segments(replay, spikes, win=6, gamma=0.99):
     return segs, subgoals
 
 def per_episode_zscores(replay, ema_alpha=0.9):
-    """Compute an EMA-smoothed z-score within each episode separately."""
+    """EMA-smoothed z-score per episode."""
     ep2idx = replay.get_episode_indices()
     z = np.zeros(replay.size, dtype=np.float32)
     for _, idxs in ep2idx.items():
         idxs = np.array(sorted(idxs), dtype=np.int32)
         s = replay.surprise[idxs].astype(np.float32)
-        # EMA
         ema = np.zeros_like(s)
         v = 0.0
         for i in range(len(s)):
@@ -123,8 +115,8 @@ def per_episode_zscores(replay, ema_alpha=0.9):
     return z
 
 def top_n_spaced_peaks(zscores, n=12, min_gap=8):
-    """Pick the top-N local maxima in zscores with spacing."""
-    idx_order = np.argsort(zscores)[::-1]  # highest first
+    """Top-N local maxima with spacing."""
+    idx_order = np.argsort(zscores)[::-1]
     picked = []
     for t in idx_order:
         if len(picked) >= n:

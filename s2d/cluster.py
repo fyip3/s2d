@@ -31,10 +31,7 @@ def kmeans_segments(X, k=6, min_cluster_size=20, seed=0):
     return labels, km, mask
 
 def compute_feasibility_weights(replay, segs, labels, obs_emb_fn):
-    """
-    Compute feasibility weights for segments based on terminal state consistency.
-    Segments that lead to similar terminal states within a cluster get higher weights.
-    """
+    """Weight segments by terminal state consistency within clusters."""
     weights = np.ones(len(segs), dtype=np.float32)
 
     for c in np.unique(labels):
@@ -45,7 +42,7 @@ def compute_feasibility_weights(replay, segs, labels, obs_emb_fn):
         if len(cluster_segs) < 2:
             continue
 
-        # Extract terminal state embeddings for this cluster
+        # Extract terminal embeddings
         terminal_embs = []
         for seg in cluster_segs:
             _, b = seg
@@ -54,15 +51,12 @@ def compute_feasibility_weights(replay, segs, labels, obs_emb_fn):
             terminal_embs.append(z_b)
 
         terminal_embs = np.stack(terminal_embs, axis=0)
-
-        # Compute mean terminal state for cluster
         mean_terminal = terminal_embs.mean(axis=0)
 
-        # Weight each segment by how close its terminal state is to cluster mean
+        # Weight by distance to mean (closer = higher)
         for i, (idx, z_b) in enumerate(zip(cluster_indices, terminal_embs)):
             dist = np.linalg.norm(z_b - mean_terminal)
-            # Closer to mean = higher weight (exponential decay)
-            feasibility = np.exp(-dist / 2.0)  # Decay parameter tunable
+            feasibility = np.exp(-dist / 2.0)
             weights[idx] = feasibility
 
     return weights

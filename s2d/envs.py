@@ -3,7 +3,7 @@ import gymnasium as gym
 import numpy as np
 
 try:
-    import minigrid  # noqa: F401  (ensures registration)
+    import minigrid
     from minigrid.wrappers import RGBImgPartialObsWrapper, ImgObsWrapper
 except Exception:
     RGBImgPartialObsWrapper = None

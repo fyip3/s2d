@@ -1,11 +1,11 @@
 
 # S²D: Surprise-to-Skills Distillation
 
-This repository implements the full pipeline for **Surprise-to-Skills Distillation (S²D)**:
-- Learn a small **world model** to predict next observation embeddings.
-- Use **surprise** (prediction error) to **segment** trajectories around spikes.
-- **Cluster** segments and **distill skills** via behavior cloning.
-- **Compose** skills to solve new goals.
+This repository implements the full pipeline for Surprise-to-Skills Distillation (S²D):
+- Learn a small world model to predict next observation embeddings.
+- Use surprise (prediction error) to segment trajectories around spikes.
+- Cluster segments and distill skills via behavior cloning.
+- Compose skills to solve new goals.
 - Evaluate against baselines.
 
 ## Quick Start
@@ -26,7 +26,7 @@ python -m s2d.run --env MiniGrid-Empty-16x16-v0 --episodes 400 --k 8
 ```
 
 ### Notes
-- Default environment uses **MiniGrid** (discrete, lightweight). If you prefer, switch to `CartPole-v1` with `--env CartPole-v1` (composition is less meaningful).
+- Default environment uses MiniGrid (discrete, lightweight). If you prefer, switch to `CartPole-v1` with `--env CartPole-v1` (composition is less meaningful).
 - The composer is greedy and does not require environment state cloning.
 - For a faster first pass, reduce episodes (e.g., `--episodes 120`).
 

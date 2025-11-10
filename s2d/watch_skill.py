@@ -9,7 +9,7 @@ from s2d.skills import SkillPolicy
 try:
     from PIL import Image
 except Exception:
-    Image = None  # we'll pad/crop if PIL isn't available
+    Image = None 
 
 def device_str():
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
@@ -91,7 +91,7 @@ def watch_skill(env_name="MiniGrid-Empty-8x8-v0",
     if not os.path.exists(skill_path):
         raise FileNotFoundError(f"Model file not found: {skill_path}")
 
-    # Load checkpoint and infer expected input size (e.g., 9408 → 56x56x3)
+    # Load checkpoint and infer expected input size
     state = torch.load(skill_path, map_location=dev)
     expected_obs_dim = infer_expected_obs_dim(state)
     expected_side = int(round(math.sqrt(expected_obs_dim / 3.0)))
